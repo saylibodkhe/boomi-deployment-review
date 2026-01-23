@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/forms";
+
+@theme {
+  --color-diff-added-50: #f0fdf4;
+  --color-diff-added-100: #dcfce7;
+  --color-diff-added-200: #bbf7d0;
+  --color-diff-added-300: #86efac;
+  --color-diff-added-400: #4ade80;
+  --color-diff-added-500: #22c55e;
+  --color-diff-added-600: #16a34a;
+  --color-diff-added-700: #15803d;
+  --color-diff-added-800: #166534;
+  --color-diff-added-900: #14532d;
+
+  --color-diff-modified-50: #fefce8;
+  --color-diff-modified-100: #fef9c3;
+  --color-diff-modified-200: #fef08a;
+  --color-diff-modified-300: #fde047;
+  --color-diff-modified-400: #facc15;
+  --color-diff-modified-500: #eab308;
+  --color-diff-modified-600: #ca8a04;
+  --color-diff-modified-700: #a16207;
+  --color-diff-modified-800: #854d0e;
+  --color-diff-modified-900: #713f12;
+
+  --color-diff-removed-50: #fef2f2;
+  --color-diff-removed-100: #fee2e2;
+  --color-diff-removed-200: #fecaca;
+  --color-diff-removed-300: #fca5a5;
+  --color-diff-removed-400: #f87171;
+  --color-diff-removed-500: #ef4444;
+  --color-diff-removed-600: #dc2626;
+  --color-diff-removed-700: #b91c1c;
+  --color-diff-removed-800: #991b1b;
+  --color-diff-removed-900: #7f1d1d;
+
+  --color-diff-unchanged-50: #f9fafb;
+  --color-diff-unchanged-100: #f3f4f6;
+  --color-diff-unchanged-200: #e5e7eb;
+  --color-diff-unchanged-300: #d1d5db;
+  --color-diff-unchanged-400: #9ca3af;
+  --color-diff-unchanged-500: #6b7280;
+  --color-diff-unchanged-600: #4b5563;
+  --color-diff-unchanged-700: #374151;
+  --color-diff-unchanged-800: #1f2937;
+  --color-diff-unchanged-900: #111827;
+}
