@@ -11,7 +11,7 @@ import { ComponentMetadataLoader } from '@/components/metadata/ComponentMetadata
 import { DiffSummary } from '@/components/diff/DiffSummary'
 import { DiffFilters } from '@/components/diff/DiffFilters'
 import { DiffTable } from '@/components/diff/DiffTable'
-import { LogOut, AlertCircle, RefreshCw } from 'lucide-react'
+import { LogOut, AlertCircle, RefreshCw, ArrowRight } from 'lucide-react'
 import { DiffStatus } from '@/types/diff'
 
 export const ComparisonPage = () => {
@@ -65,12 +65,20 @@ export const ComparisonPage = () => {
               <ComponentMetadataLoader />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <div className="space-y-6">
-                <PackageSelector />
+            <div className="space-y-6 mb-6">
+              <PackageSelector />
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-6">
                 <VersionSelector />
+                <div className="hidden md:block space-y-2">
+                  <label className="block text-sm font-medium text-gray-700 text-center">
+                    Compare To
+                  </label>
+                  <div className="flex items-center justify-center h-10">
+                    <ArrowRight size={24} className="text-gray-400" />
+                  </div>
+                </div>
+                <EnvironmentSelector />
               </div>
-              <EnvironmentSelector />
             </div>
 
             <SelectionSummary />
