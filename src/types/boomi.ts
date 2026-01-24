@@ -45,6 +45,23 @@ export interface ApiResponse<T> {
   numberOfResults?: number
 }
 
+export interface DeployedPackage {
+  '@type'?: string
+  deploymentId: string
+  version?: number
+  packageId: string
+  packageVersion?: string
+  environmentId: string
+  componentId: string
+  componentVersion?: number
+  componentType?: string
+  deployedDate?: string
+  deployedBy?: string
+  notes?: string
+  active?: boolean
+  branchName?: string
+}
+
 export interface ApiError {
   code: string
   message: string

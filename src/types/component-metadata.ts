@@ -2,9 +2,10 @@
 
 // Query Filter Types
 export interface QueryFilterExpression {
-  operator: 'IS_NOT_NULL' | 'EQUALS' | 'CONTAINS' | 'GREATER_THAN'
-  property: string
+  operator: 'IS_NOT_NULL' | 'EQUALS' | 'CONTAINS' | 'GREATER_THAN' | 'and' | 'or'
+  property?: string
   argument?: string[]
+  nestedExpression?: QueryFilterExpression[] // For complex queries
 }
 
 export interface QueryFilter {

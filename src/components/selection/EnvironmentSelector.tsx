@@ -14,6 +14,8 @@ export const EnvironmentSelector = () => {
     selectedPackageId,
     selectedCompareToVersionId,
     setSelectedCompareToVersion,
+    isLoadingCompareToPackageId,
+    compareToPackageIdError,
   } = useSelectionStore()
 
   const { packagedComponents, isLoadingQuery, isLoadingMetadata } =
@@ -122,22 +124,33 @@ export const EnvironmentSelector = () => {
     }
   }
 
-  const isLoading = isLoadingEnvironments || isLoadingQuery || isLoadingMetadata
+  const isLoading =
+    isLoadingEnvironments ||
+    isLoadingQuery ||
+    isLoadingMetadata ||
+    isLoadingCompareToPackageId
 
   return (
-    <Select
-      label="Compare To"
-      options={options}
-      value={currentValue}
-      onChange={handleChange}
-      placeholder={
-        isLoading
-          ? 'Loading options...'
-          : 'Select an environment or version...'
-      }
-      isLoading={isLoading}
-      error={environmentsError || undefined}
-      searchable
-    />
+    <div>
+      <Select
+        label="Compare To"
+        options={options}
+        value={currentValue}
+        onChange={handleChange}
+        placeholder={
+          isLoading
+            ? isLoadingCompareToPackageId
+              ? 'Loading deployment info...'
+              : 'Loading options...'
+            : 'Select an environment or version...'
+        }
+        isLoading={isLoading}
+        error={environmentsError || undefined}
+        searchable
+      />
+      {compareToPackageIdError && (
+        <p className="text-sm text-red-600 mt-1">{compareToPackageIdError}</p>
+      )}
+    </div>
   )
 }

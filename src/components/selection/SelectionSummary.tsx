@@ -8,7 +8,12 @@ export const SelectionSummary = () => {
     packagedComponents,
     environments,
     selectedPackageId,
+    selectedVersionId,
     selectedEnvironmentId,
+    selectedCompareToVersionId,
+    selectedCompareToPackageId,
+    isLoadingCompareToPackageId,
+    compareToPackageIdError,
     clearSelection,
   } = useSelectionStore()
 
@@ -22,12 +27,24 @@ export const SelectionSummary = () => {
     (e) => e.id === selectedEnvironmentId
   )
 
-  const canCompare = selectedPackageId && selectedEnvironmentId
-  const isLoading = isLoadingManifest || isLoadingDiff
+  const canCompare =
+    selectedVersionId &&
+    ((selectedEnvironmentId && selectedCompareToPackageId) ||
+      selectedCompareToVersionId) &&
+    !compareToPackageIdError &&
+    !isLoadingCompareToPackageId
+  const isLoading =
+    isLoadingManifest || isLoadingDiff || isLoadingCompareToPackageId
 
   const handleCompare = () => {
-    if (canCompare && !isLoading) {
-      fetchManifestAndDiff(selectedPackageId, selectedEnvironmentId)
+    if (!canCompare || isLoading || !selectedVersionId) return
+
+    if (selectedEnvironmentId && selectedCompareToPackageId) {
+      // Environment comparison: use fetched packageId
+      fetchManifestAndDiff(selectedVersionId, selectedEnvironmentId)
+    } else if (selectedCompareToVersionId) {
+      // Version-to-version comparison
+      fetchManifestAndDiff(selectedVersionId, selectedCompareToVersionId)
     }
   }
 
@@ -64,6 +81,14 @@ export const SelectionSummary = () => {
               <span className="text-xs text-blue-600">
                 ({selectedEnvironment.classification})
               </span>
+              {isLoadingCompareToPackageId && (
+                <span className="text-xs text-blue-600 animate-pulse">
+                  (Loading...)
+                </span>
+              )}
+              {compareToPackageIdError && (
+                <span className="text-xs text-red-600">(Not deployed)</span>
+              )}
             </div>
           )}
         </div>
