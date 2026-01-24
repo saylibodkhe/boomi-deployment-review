@@ -15,6 +15,13 @@ interface DiffTableProps {
 }
 
 export const DiffTable = ({ components, activeFilter }: DiffTableProps) => {
+  console.log('[DiffTable] Rendering with:', {
+    componentsType: typeof components,
+    isArray: Array.isArray(components),
+    componentsLength: components?.length,
+    activeFilter
+  })
+
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'name' | 'type' | 'status'>('name')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
@@ -23,18 +30,22 @@ export const DiffTable = ({ components, activeFilter }: DiffTableProps) => {
   const debouncedSearch = useDebounce(searchQuery, 300)
 
   // Apply filters, search, and sort
-  let processedComponents = components
+  let processedComponents = components || []
+  console.log('[DiffTable] Initial processedComponents:', processedComponents.length)
 
   // Filter by status
   processedComponents = filterByStatus(processedComponents, activeFilter)
+  console.log('[DiffTable] After filterByStatus:', processedComponents.length)
 
   // Search
   if (debouncedSearch) {
     processedComponents = searchComponents(processedComponents, debouncedSearch)
+    console.log('[DiffTable] After searchComponents:', processedComponents.length)
   }
 
   // Sort
   processedComponents = sortComponents(processedComponents, sortBy, sortOrder)
+  console.log('[DiffTable] After sortComponents:', processedComponents.length)
 
   const toggleSort = (column: 'name' | 'type' | 'status') => {
     if (sortBy === column) {
@@ -148,7 +159,7 @@ export const DiffTable = ({ components, activeFilter }: DiffTableProps) => {
       {/* Footer */}
       <div className="px-4 py-3 bg-gray-50 border-t border-gray-200">
         <p className="text-sm text-gray-600">
-          Showing {processedComponents.length} of {components.length} components
+          Showing {processedComponents.length} of {components?.length || 0} components
         </p>
       </div>
     </div>

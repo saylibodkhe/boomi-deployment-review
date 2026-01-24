@@ -22,6 +22,17 @@ export const ComparisonPage = () => {
 
   const [activeFilter, setActiveFilter] = useState<DiffStatus | 'all'>('all')
 
+  // Debug logging
+  console.log('[ComparisonPage] Render state:', {
+    hasDiffResult: !!diffResult,
+    diffResultType: typeof diffResult,
+    hasError: !!error,
+    error,
+    isLoadingManifest,
+    isLoadingDiff,
+    componentsCount: diffResult?.components?.length
+  })
+
   const handleLogout = () => {
     clearCredentials()
     navigate('/')
@@ -151,7 +162,7 @@ export const ComparisonPage = () => {
               </div>
 
               {/* Summary Cards */}
-              <DiffSummary summary={diffResult.summary} />
+              {diffResult.summary && <DiffSummary summary={diffResult.summary} />}
 
               {/* Filters */}
               <DiffFilters
@@ -160,10 +171,21 @@ export const ComparisonPage = () => {
               />
 
               {/* Diff Table */}
-              <DiffTable
-                components={diffResult.components}
-                activeFilter={activeFilter}
-              />
+              {diffResult.components && Array.isArray(diffResult.components) ? (
+                <DiffTable
+                  components={diffResult.components}
+                  activeFilter={activeFilter}
+                />
+              ) : (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <p className="text-sm text-yellow-800">
+                    Invalid component data. Components is not an array.
+                  </p>
+                  <pre className="text-xs mt-2 text-yellow-700">
+                    {JSON.stringify(diffResult, null, 2)}
+                  </pre>
+                </div>
+              )}
             </section>
           )}
 

@@ -23,6 +23,10 @@ export const filterByStatus = (
   components: ComponentDiff[],
   status: DiffStatus | 'all'
 ): ComponentDiff[] => {
+  if (!components || !Array.isArray(components)) {
+    console.warn('[filterByStatus] components is not an array:', components)
+    return []
+  }
   if (status === 'all') {
     return components
   }
@@ -37,6 +41,10 @@ export const sortComponents = (
   sortBy: 'name' | 'type' | 'status',
   order: 'asc' | 'desc' = 'asc'
 ): ComponentDiff[] => {
+  if (!components || !Array.isArray(components)) {
+    console.warn('[sortComponents] components is not an array:', components)
+    return []
+  }
   const sorted = [...components].sort((a, b) => {
     let comparison = 0
 
@@ -65,6 +73,10 @@ export const searchComponents = (
   components: ComponentDiff[],
   query: string
 ): ComponentDiff[] => {
+  if (!components || !Array.isArray(components)) {
+    console.warn('[searchComponents] components is not an array:', components)
+    return []
+  }
   if (!query.trim()) {
     return components
   }

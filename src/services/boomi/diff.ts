@@ -7,16 +7,50 @@ export const DiffService = {
    */
   request: async (data: DiffRequest): Promise<DiffResult> => {
     try {
+      console.log('[DiffService] Making ComponentDiffRequest (environment comparison)')
+      console.log('[DiffService] Request URL:', '/ComponentDiffRequest')
+      console.log('[DiffService] Request method:', 'POST')
+      console.log('[DiffService] Request data:', JSON.stringify(data, null, 2))
+      console.log('[DiffService] Data details:', {
+        packagedComponentId: data.packagedComponentId,
+        environmentId: data.environmentId,
+        componentIdsCount: data.componentIds?.length,
+        componentIds: data.componentIds,
+      })
+
       const response = await boomiClient.post<any>(
         '/ComponentDiffRequest',
         data
       )
 
+      console.log('[DiffService] Response received:', {
+        status: response.status,
+        statusText: response.statusText,
+        hasData: !!response.data,
+      })
+      console.log('[DiffService] Response data:', JSON.stringify(response.data, null, 2))
+
       // The actual Boomi API response structure may vary
       // This is a best-effort transformation to our DiffResult type
       return transformDiffResponse(response.data, data)
     } catch (error) {
-      console.error('Failed to request component diff:', error)
+      console.error('[DiffService] !!! ERROR !!!')
+      console.error('[DiffService] Failed to request component diff')
+      console.error('[DiffService] Request data that caused error:', JSON.stringify(data, null, 2))
+      console.error('[DiffService] Error:', error)
+      if (error instanceof Error) {
+        console.error('[DiffService] Error message:', error.message)
+        console.error('[DiffService] Error stack:', error.stack)
+      }
+      // Log axios error details if available
+      if ((error as any).response) {
+        console.error('[DiffService] Response status:', (error as any).response.status)
+        console.error('[DiffService] Response data:', (error as any).response.data)
+        console.error('[DiffService] Response headers:', (error as any).response.headers)
+      }
+      if ((error as any).request) {
+        console.error('[DiffService] Request that failed:', (error as any).request)
+      }
       throw error
     }
   },

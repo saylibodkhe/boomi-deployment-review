@@ -17,7 +17,7 @@ export const SelectionSummary = () => {
     clearSelection,
   } = useSelectionStore()
 
-  const { fetchManifestAndDiff, isLoadingManifest, isLoadingDiff } =
+  const { fetchManifestAndDiff, fetchPackageToPackageDiff, isLoadingManifest, isLoadingDiff } =
     useDiffStore()
 
   const selectedPackage = packagedComponents.find(
@@ -37,14 +37,41 @@ export const SelectionSummary = () => {
     isLoadingManifest || isLoadingDiff || isLoadingCompareToPackageId
 
   const handleCompare = () => {
-    if (!canCompare || isLoading || !selectedVersionId) return
+    console.log('=== COMPARE BUTTON CLICKED ===')
+    console.log('Selection state:', {
+      canCompare,
+      isLoading,
+      selectedVersionId,
+      selectedEnvironmentId,
+      selectedCompareToPackageId,
+      selectedCompareToVersionId,
+    })
+
+    if (!canCompare || isLoading || !selectedVersionId) {
+      console.log('Early return - conditions not met:', {
+        canCompare,
+        isLoading,
+        selectedVersionId
+      })
+      return
+    }
 
     if (selectedEnvironmentId && selectedCompareToPackageId) {
       // Environment comparison: use fetched packageId
+      console.log('>>> Calling fetchManifestAndDiff (Environment comparison)')
       fetchManifestAndDiff(selectedVersionId, selectedEnvironmentId)
     } else if (selectedCompareToVersionId) {
-      // Version-to-version comparison
-      fetchManifestAndDiff(selectedVersionId, selectedCompareToVersionId)
+      // Package-to-package version comparison
+      console.log('>>> Calling fetchPackageToPackageDiff (Version-to-version comparison)')
+      console.log('    Source:', selectedVersionId)
+      console.log('    Target:', selectedCompareToVersionId)
+      fetchPackageToPackageDiff(selectedVersionId, selectedCompareToVersionId)
+    } else {
+      console.warn('No comparison type matched!', {
+        hasEnvironment: !!selectedEnvironmentId,
+        hasCompareToPackageId: !!selectedCompareToPackageId,
+        hasCompareToVersionId: !!selectedCompareToVersionId
+      })
     }
   }
 

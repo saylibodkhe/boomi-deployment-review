@@ -13,7 +13,13 @@ export interface PackagedComponent {
   folderId?: string
   folderName?: string
   componentId?: string
+  componentVersion?: number
+  componentType?: string
   processName?: string
+  deleted?: boolean
+  shareable?: boolean
+  fullyPubliclyConsumable?: boolean
+  branchName?: string
 }
 
 export interface Environment {
@@ -26,17 +32,16 @@ export interface Environment {
   accountId?: string
 }
 
-export interface ComponentManifestEntry {
-  componentId: string
-  componentType: string
-  componentName?: string
-  packageVersion?: string
+export interface ComponentInfo {
+  '@type'?: string
+  id: string
+  version: number
 }
 
 export interface PackagedComponentManifest {
+  '@type'?: string
   packageId: string
-  packageVersion: string
-  components: ComponentManifestEntry[]
+  componentInfo: ComponentInfo[]
 }
 
 export interface ApiResponse<T> {
@@ -66,4 +71,55 @@ export interface ApiError {
   code: string
   message: string
   details?: string
+}
+
+// Component Diff Request/Response Types
+export interface ComponentDiffRequestPayload {
+  componentId: string
+  sourceVersion: number
+  targetVersion: number
+}
+
+export interface ChangeKey {
+  '@type'?: string
+  'key-part'?: Array<{
+    '@type'?: string
+    attribute: string
+    value: string
+  }>
+  elementName: string
+}
+
+export interface ChangeValue {
+  '@type'?: string
+  value: string
+  xpath: string
+}
+
+export interface Change {
+  '@type'?: string
+  elementKey?: ChangeKey
+  newValue?: ChangeValue
+  oldValue?: ChangeValue
+  type: 'element' | 'attribute'
+  changedParticleName: string
+}
+
+export interface ChangeAggregation {
+  '@type'?: string
+  change?: Change[]
+  total: number
+}
+
+export interface GenericDiff {
+  '@type'?: string
+  addition?: ChangeAggregation
+  modification?: ChangeAggregation
+  deletion?: ChangeAggregation
+}
+
+export interface ComponentDiffResponse {
+  '@type'?: string
+  GenericDiff?: GenericDiff
+  message?: string
 }

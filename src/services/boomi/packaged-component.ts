@@ -116,6 +116,86 @@ export const PackagedComponentService = {
   },
 
   /**
+   * Query all components within a specific package by packageId
+   * This returns all components that are part of a specific package version
+   */
+  queryByPackageId: async (packageId: string): Promise<PackagedComponent[]> => {
+    try {
+      const allComponents: PackagedComponent[] = []
+      let queryToken: string | undefined = undefined
+      let pageCount = 0
+      const MAX_PAGES = 100 // Safety limit to prevent infinite loops
+
+      do {
+        pageCount++
+
+        if (pageCount > MAX_PAGES) {
+          console.warn(
+            'Reached maximum page limit for package components query'
+          )
+          break
+        }
+
+        let response: any
+
+        if (queryToken) {
+          // For pagination: use queryMore endpoint with plain text body
+          console.log('Fetching next page with queryMore...')
+          response = await boomiClient.post<QueryResult<PackagedComponent>>(
+            '/PackagedComponent/queryMore',
+            queryToken,
+            {
+              headers: {
+                'Content-Type': 'text/plain',
+              },
+            }
+          )
+        } else {
+          // For initial request: use query endpoint with JSON body
+          const requestBody = {
+            QueryFilter: {
+              expression: {
+                operator: 'EQUALS',
+                property: 'packageId',
+                argument: [packageId],
+              },
+            },
+          }
+          console.log(
+            'PackagedComponent query by packageId:',
+            JSON.stringify(requestBody, null, 2)
+          )
+          response = await boomiClient.post<QueryResult<PackagedComponent>>(
+            '/PackagedComponent/query',
+            requestBody
+          )
+        }
+
+        const result = response.data.result || []
+        allComponents.push(...result)
+
+        // Check if there are more pages
+        queryToken = response.data.queryToken
+
+        console.log(
+          `Fetched page ${pageCount}: ${result.length} components in package (total: ${allComponents.length})`
+        )
+      } while (queryToken) // Continue if queryToken exists
+
+      console.log(
+        `Query complete: ${allComponents.length} total components in package ${packageId}`
+      )
+      return allComponents
+    } catch (error) {
+      console.error(
+        `Failed to query components for package ${packageId}:`,
+        error
+      )
+      throw error
+    }
+  },
+
+  /**
    * Query packaged components created after a specific date (delta sync)
    * Uses GREATER_THAN filter on createdDate to get only new components
    */
