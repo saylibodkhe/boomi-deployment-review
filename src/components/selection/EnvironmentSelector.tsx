@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Select, SelectOption } from '@/components/ui/Select'
 import { useSelectionStore } from '@/store/selectionStore'
+import { useComponentMetadataStore } from '@/store/componentMetadataStore'
 
 export const EnvironmentSelector = () => {
   const {
@@ -10,7 +11,13 @@ export const EnvironmentSelector = () => {
     environmentsError,
     fetchEnvironments,
     setSelectedEnvironment,
+    selectedPackageId,
+    selectedCompareToVersionId,
+    setSelectedCompareToVersion,
   } = useSelectionStore()
+
+  const { packagedComponents, isLoadingQuery, isLoadingMetadata } =
+    useComponentMetadataStore()
 
   // Fetch environments on mount
   useEffect(() => {
@@ -19,24 +26,116 @@ export const EnvironmentSelector = () => {
     }
   }, [])
 
-  // Transform environments to select options (sorted alphanumerically by name)
-  const options: SelectOption[] = environments
+  // Build grouped options array with both environments and versions
+  const options: SelectOption[] = []
+
+  // Section 1: Environments Header
+  options.push({
+    value: '__environments_header__',
+    label: 'Environments',
+    isGroupHeader: true,
+  })
+
+  // Section 1: Environment Items (sorted, indented)
+  const sortedEnvironments = environments
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((env) => ({
-      value: env.id,
+
+  sortedEnvironments.forEach((env) => {
+    options.push({
+      value: `env:${env.id}`,
       label: env.name,
       subtitle: `Id: ${env.id}`,
-    }))
+      indent: true,
+    })
+  })
+
+  // Section 2: Versions Header
+  options.push({
+    value: '__versions_header__',
+    label: 'Versions',
+    isGroupHeader: true,
+  })
+
+  // Section 2: Version Items (filtered, sorted, indented)
+  if (selectedPackageId) {
+    const filteredVersions = packagedComponents.filter(
+      (pkg) => pkg.componentId === selectedPackageId
+    )
+
+    // Deduplicate by package ID
+    const uniqueVersionsMap = new Map()
+    filteredVersions.forEach((pkg) => {
+      if (!uniqueVersionsMap.has(pkg.id)) {
+        uniqueVersionsMap.set(pkg.id, pkg)
+      }
+    })
+
+    // Sort by creation date (newest first)
+    const sortedVersions = Array.from(uniqueVersionsMap.values()).sort(
+      (a, b) => {
+        if (a.createdDate && b.createdDate) {
+          return (
+            new Date(b.createdDate).getTime() -
+            new Date(a.createdDate).getTime()
+          )
+        }
+        return 0
+      }
+    )
+
+    sortedVersions.forEach((pkg) => {
+      options.push({
+        value: `ver:${pkg.id}`,
+        label: `Version ${pkg.packageVersion || pkg.version || 'Unknown'}`,
+        subtitle: pkg.createdDate
+          ? `Created: ${new Date(pkg.createdDate).toLocaleDateString()}`
+          : undefined,
+        indent: true,
+      })
+    })
+  }
+
+  // Determine current value (either env or version)
+  const currentValue = selectedEnvironmentId
+    ? `env:${selectedEnvironmentId}`
+    : selectedCompareToVersionId
+    ? `ver:${selectedCompareToVersionId}`
+    : null
+
+  // Handle selection - parse prefix and route appropriately
+  const handleChange = (value: string | null) => {
+    if (!value) {
+      setSelectedEnvironment(null)
+      setSelectedCompareToVersion(null)
+      return
+    }
+
+    if (value.startsWith('env:')) {
+      const envId = value.substring(4)
+      setSelectedEnvironment(envId)
+      setSelectedCompareToVersion(null)
+    } else if (value.startsWith('ver:')) {
+      const verId = value.substring(4)
+      setSelectedCompareToVersion(verId)
+      setSelectedEnvironment(null)
+    }
+  }
+
+  const isLoading = isLoadingEnvironments || isLoadingQuery || isLoadingMetadata
 
   return (
     <Select
-      label="Environment"
+      label="Compare To"
       options={options}
-      value={selectedEnvironmentId}
-      onChange={setSelectedEnvironment}
-      placeholder="Select an environment..."
-      isLoading={isLoadingEnvironments}
+      value={currentValue}
+      onChange={handleChange}
+      placeholder={
+        isLoading
+          ? 'Loading options...'
+          : 'Select an environment or version...'
+      }
+      isLoading={isLoading}
       error={environmentsError || undefined}
       searchable
     />

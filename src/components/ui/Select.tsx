@@ -6,6 +6,8 @@ export interface SelectOption {
   value: string
   label: string
   subtitle?: string
+  isGroupHeader?: boolean  // Marks this as a non-selectable section header
+  indent?: boolean         // Indents the item for visual hierarchy
 }
 
 interface SelectProps {
@@ -55,6 +57,7 @@ export const Select = ({
   const filteredOptions = searchable
     ? options.filter(
         (option) =>
+          option.isGroupHeader ||  // Always keep headers
           option.label.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
           option.subtitle?.toLowerCase().includes(debouncedSearch.toLowerCase())
       )
@@ -63,8 +66,9 @@ export const Select = ({
   // Get selected option
   const selectedOption = options.find((opt) => opt.value === value)
 
-  const handleSelect = (optionValue: string) => {
-    onChange(optionValue)
+  const handleSelect = (option: SelectOption) => {
+    if (option.isGroupHeader) return  // Don't allow selection of headers
+    onChange(option.value)
     setIsOpen(false)
     setSearchQuery('')
   }
@@ -154,25 +158,34 @@ export const Select = ({
                 </div>
               ) : (
                 <>
-                  {filteredOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => handleSelect(option.value)}
-                      className={`
-                        w-full px-4 py-2 text-left hover:bg-gray-100
-                        transition-colors
-                        ${option.value === value ? 'bg-blue-50 text-blue-700' : 'text-gray-900'}
-                      `}
-                    >
-                      <div className="font-medium text-sm">{option.label}</div>
-                      {option.subtitle && (
-                        <div className="text-xs text-gray-500 mt-0.5">
-                          {option.subtitle}
-                        </div>
-                      )}
-                    </button>
-                  ))}
+                  {filteredOptions.map((option) =>
+                    option.isGroupHeader ? (
+                      <div
+                        key={option.value}
+                        className="px-4 py-2 text-sm font-bold text-gray-700 bg-gray-50 border-b border-gray-200 cursor-default"
+                      >
+                        {option.label}
+                      </div>
+                    ) : (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => handleSelect(option)}
+                        className={`
+                          w-full ${option.indent ? 'pl-8 pr-4' : 'px-4'} py-2 text-left hover:bg-gray-100
+                          transition-colors
+                          ${option.value === value ? 'bg-blue-50 text-blue-700' : 'text-gray-900'}
+                        `}
+                      >
+                        <div className="font-medium text-sm">{option.label}</div>
+                        {option.subtitle && (
+                          <div className="text-xs text-gray-500 mt-0.5">
+                            {option.subtitle}
+                          </div>
+                        )}
+                      </button>
+                    )
+                  )}
                   <div key="spacer" className="h-2" />
                 </>
               )}

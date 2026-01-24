@@ -31,7 +31,7 @@ export const ConfigPage = () => {
           {/* Title with gradient text */}
           <div>
             <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent mb-3">
-              Boomi Deployment Review
+              Boomi Code Review
             </h1>
             <p className="text-lg text-gray-700 font-medium">
               Compare packaged components between environments

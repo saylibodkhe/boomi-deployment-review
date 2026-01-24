@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Select, SelectOption } from '@/components/ui/Select'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useComponentMetadataStore } from '@/store/componentMetadataStore'
@@ -9,6 +10,13 @@ export const VersionSelector = () => {
     useComponentMetadataStore()
 
   const isLoading = isLoadingQuery || isLoadingMetadata
+
+  // Log selected version package ID
+  useEffect(() => {
+    if (selectedVersionId) {
+      console.log('Selected Version Package ID:', selectedVersionId)
+    }
+  }, [selectedVersionId])
 
   // Filter packagedComponents to only show versions of the selected componentId
   // selectedPackageId contains the componentId (not pkg.id)

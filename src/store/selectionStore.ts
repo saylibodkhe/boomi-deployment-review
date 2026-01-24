@@ -12,6 +12,7 @@ interface SelectionState {
   selectedPackageId: string | null // Now stores componentId
   selectedVersionId: string | null // Stores the specific package id (version)
   selectedEnvironmentId: string | null
+  selectedCompareToVersionId: string | null // Stores version selected in Compare To dropdown
 
   // Loading states
   isLoadingPackages: boolean
@@ -27,6 +28,7 @@ interface SelectionState {
   setSelectedPackage: (id: string | null) => void
   setSelectedVersion: (id: string | null) => void
   setSelectedEnvironment: (id: string | null) => void
+  setSelectedCompareToVersion: (id: string | null) => void
   clearSelection: () => void
   reset: () => void
 }
@@ -38,6 +40,7 @@ export const useSelectionStore = create<SelectionState>((set) => ({
   selectedPackageId: null,
   selectedVersionId: null,
   selectedEnvironmentId: null,
+  selectedCompareToVersionId: null,
   isLoadingPackages: false,
   isLoadingEnvironments: false,
   packagesError: null,
@@ -98,12 +101,18 @@ export const useSelectionStore = create<SelectionState>((set) => ({
     set({ selectedEnvironmentId: id })
   },
 
+  // Set selected compare-to version
+  setSelectedCompareToVersion: (id) => {
+    set({ selectedCompareToVersionId: id })
+  },
+
   // Clear selection
   clearSelection: () => {
     set({
       selectedPackageId: null,
       selectedVersionId: null,
       selectedEnvironmentId: null,
+      selectedCompareToVersionId: null,
     })
   },
 
@@ -115,6 +124,7 @@ export const useSelectionStore = create<SelectionState>((set) => ({
       selectedPackageId: null,
       selectedVersionId: null,
       selectedEnvironmentId: null,
+      selectedCompareToVersionId: null,
       isLoadingPackages: false,
       isLoadingEnvironments: false,
       packagesError: null,
