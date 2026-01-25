@@ -162,7 +162,13 @@ export const ComparisonPage = () => {
               </div>
 
               {/* Summary Cards */}
-              {diffResult.summary && <DiffSummary summary={diffResult.summary} />}
+              {diffResult.summary && (
+                <DiffSummary
+                  summary={diffResult.summary}
+                  activeFilter={activeFilter}
+                  onFilterChange={setActiveFilter}
+                />
+              )}
 
               {/* Filters */}
               <DiffFilters
