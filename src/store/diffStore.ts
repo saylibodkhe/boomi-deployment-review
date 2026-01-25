@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { PackagedComponent, DeployedPackage } from '@/types/boomi'
+import { PackagedComponent } from '@/types/boomi'
 import { DiffResult, ComponentDiff, PropertyChange } from '@/types/diff'
 import { ManifestService } from '@/services/boomi/manifest'
 import { PackagedComponentService } from '@/services/boomi/packaged-component'
-import { DeployedPackageService } from '@/services/boomi/deployed-package'
 import { ComponentDiffService } from '@/services/boomi/component-diff'
+import { ComponentMetadataService } from '@/services/boomi/component-metadata'
 import { ComponentDiffResponse } from '@/types/boomi'
 import { useComponentMetadataStore } from './componentMetadataStore'
 
@@ -20,7 +20,7 @@ interface DiffState {
   error: string | null
 
   // Actions
-  fetchManifestAndDiff: (packageId: string, environmentId: string) => Promise<void>
+  fetchManifestAndDiff: (sourcePackageId: string, targetPackageId: string) => Promise<void>
   fetchPackageToPackageDiff: (sourcePackageId: string, targetPackageId: string) => Promise<void>
   clearDiff: () => void
   reset: () => void
@@ -33,11 +33,11 @@ export const useDiffStore = create<DiffState>((set) => ({
   isLoadingDiff: false,
   error: null,
 
-  // Fetch manifest and diff
-  fetchManifestAndDiff: async (packageId: string, environmentId: string) => {
-    console.log('=== Starting Environment Comparison ===')
-    console.log('Package ID:', packageId)
-    console.log('Environment ID:', environmentId)
+  // Fetch manifest and diff (used for environment comparison via packageId)
+  fetchManifestAndDiff: async (sourcePackageId: string, targetPackageId: string) => {
+    console.log('=== Starting Manifest Comparison (Environment/Package) ===')
+    console.log('Source Package ID (version dropdown):', sourcePackageId, '(type:', typeof sourcePackageId, ')')
+    console.log('Target Package ID (compareTo/deployed):', targetPackageId, '(type:', typeof targetPackageId, ')')
 
     set({
       isLoadingManifest: true,
@@ -47,33 +47,53 @@ export const useDiffStore = create<DiffState>((set) => ({
     })
 
     try {
-      // Step 1: Fetch package manifest and deployed components
-      console.log('Step 1: Fetching package manifest from:', packageId)
-      const manifest = await ManifestService.get(packageId)
-      console.log('Package manifest fetched:', {
-        hasManifest: !!manifest,
-        hasComponentInfo: !!manifest?.componentInfo,
-        componentInfoLength: manifest?.componentInfo?.length
+      // Step 1: Fetch manifests for both packages
+      console.log('Step 1: Fetching source package manifest from:', sourcePackageId)
+      const sourceManifest = await ManifestService.get(sourcePackageId)
+      console.log('Source manifest fetched:', {
+        hasManifest: !!sourceManifest,
+        hasComponentInfo: !!sourceManifest?.componentInfo,
+        componentInfoLength: sourceManifest?.componentInfo?.length
       })
 
-      if (!manifest || !manifest.componentInfo || !Array.isArray(manifest.componentInfo)) {
-        throw new Error('Invalid manifest structure')
+      console.log('Step 1: Fetching target package manifest from:', targetPackageId)
+      const targetManifest = await ManifestService.get(targetPackageId)
+      console.log('Target manifest fetched:', {
+        hasManifest: !!targetManifest,
+        hasComponentInfo: !!targetManifest?.componentInfo,
+        componentInfoLength: targetManifest?.componentInfo?.length
+      })
+
+      console.log('Validating manifest structures...')
+      if (!sourceManifest || !sourceManifest.componentInfo || !Array.isArray(sourceManifest.componentInfo)) {
+        console.error('Invalid source manifest structure detected:', {
+          hasManifest: !!sourceManifest,
+          hasComponentInfo: !!sourceManifest?.componentInfo,
+          isArray: Array.isArray(sourceManifest?.componentInfo)
+        })
+        throw new Error('Invalid source manifest structure')
       }
+      if (!targetManifest || !targetManifest.componentInfo || !Array.isArray(targetManifest.componentInfo)) {
+        console.error('Invalid target manifest structure detected:', {
+          hasManifest: !!targetManifest,
+          hasComponentInfo: !!targetManifest?.componentInfo,
+          isArray: Array.isArray(targetManifest?.componentInfo)
+        })
+        throw new Error('Invalid target manifest structure')
+      }
+      console.log('Manifest structures are valid')
 
-      console.log('Step 1: Fetching deployed components from environment:', environmentId)
-      const deployedPackages = await DeployedPackageService.queryByEnvironmentId(environmentId)
-      console.log('Deployed components fetched:', {
-        count: deployedPackages?.length || 0,
-        isArray: Array.isArray(deployedPackages),
-        sample: deployedPackages?.[0]
-      })
-
-      // Get metadata store for component names
-      console.log('Step 1: Getting component metadata store')
-      const metadataStore = useComponentMetadataStore.getState()
-      const componentsMap = metadataStore.componentsMap
-      console.log('Metadata store loaded:', {
-        componentCount: Object.keys(componentsMap).length
+      // Fetch component metadata for all components in both manifests
+      console.log('Step 1: Fetching component metadata for all components')
+      const allComponentIds = [
+        ...sourceManifest.componentInfo.map(c => c.id),
+        ...targetManifest.componentInfo.map(c => c.id)
+      ]
+      const uniqueComponentIds = [...new Set(allComponentIds)]
+      const componentMetadataMap = await ComponentMetadataService.getBatch(uniqueComponentIds)
+      console.log('Component metadata fetched:', {
+        requested: uniqueComponentIds.length,
+        received: componentMetadataMap.size
       })
 
       console.log('Step 1: Complete - switching to diff loading state')
@@ -83,78 +103,81 @@ export const useDiffStore = create<DiffState>((set) => ({
       })
 
       // Step 2: Create maps for easy lookup
-      console.log('Step 2: Creating component maps')
-      // Map of componentId -> { id, version } from package manifest
-      const packageMap = new Map<string, { id: string; version: number }>()
-      const deployedMap = new Map<string, DeployedPackage>()
+      console.log('Step 2: Creating component maps from manifests')
+      const sourceMap = new Map<string, { id: string; version: number }>()
+      const targetMap = new Map<string, { id: string; version: number }>()
 
-      if (!Array.isArray(deployedPackages)) {
-        throw new Error(`deployedPackages is not an array: ${typeof deployedPackages}`)
-      }
-
-      manifest.componentInfo.forEach((comp) => {
+      sourceManifest.componentInfo.forEach((comp) => {
         if (comp.id) {
-          packageMap.set(comp.id, { id: comp.id, version: comp.version })
+          sourceMap.set(comp.id, { id: comp.id, version: comp.version })
+          console.log(`  [SourceMap] Added: ${comp.id} -> version ${comp.version}`)
         }
       })
-      console.log('Package map created with', packageMap.size, 'components')
+      console.log('Source map created with', sourceMap.size, 'components')
 
-      deployedPackages.forEach((deployed) => {
-        if (deployed.componentId) {
-          deployedMap.set(deployed.componentId, deployed)
+      targetManifest.componentInfo.forEach((comp) => {
+        if (comp.id) {
+          targetMap.set(comp.id, { id: comp.id, version: comp.version })
+          console.log(`  [TargetMap] Added: ${comp.id} -> version ${comp.version}`)
         }
       })
-      console.log('Deployed map created with', deployedMap.size, 'components')
+      console.log('Target map created with', targetMap.size, 'components')
 
       // Step 3: Identify added, removed, and potentially modified components
       console.log('Step 3: Identifying component differences')
-      const allComponentIds = new Set([...packageMap.keys(), ...deployedMap.keys()])
-      console.log('Total unique component IDs:', allComponentIds.size)
+      // Only use source component IDs since we're comparing what's new in the source package
+      const allComponentIds2 = new Set([...sourceMap.keys()])
+      console.log('Total component IDs to compare:', allComponentIds2.size)
 
       const componentsToCompare: Array<{
         componentId: string
         sourceVersion?: number
         targetVersion?: number
-        status: 'added' | 'removed' | 'modified' | 'unchanged'
+        status: 'added' | 'modified' | 'unchanged'
         name: string
         type: string
       }> = []
 
-      for (const componentId of allComponentIds) {
-        const packageComp = packageMap.get(componentId)
-        const deployedComp = deployedMap.get(componentId)
+      for (const componentId of allComponentIds2) {
+        const sourceComp = sourceMap.get(componentId)
+        const targetComp = targetMap.get(componentId)
 
-        // Try to get name and type from metadata store first, then fall back to deployed component data
-        const metadata = componentsMap[componentId]
-        const getName = () =>
-          metadata?.name || deployedComp?.componentType || componentId || 'Unknown'
-        const getType = () =>
-          metadata?.type || deployedComp?.componentType || 'Unknown'
+        console.log(`\n[Comparing] ComponentId: ${componentId}`)
+        console.log(`  Source version: ${sourceComp?.version}`)
+        console.log(`  Target version: ${targetComp?.version}`)
+        console.log(`  Found in source: ${!!sourceComp}`)
+        console.log(`  Found in target: ${!!targetComp}`)
 
-        if (packageComp && !deployedComp) {
-          // Component only in package (added/new)
+        if (!sourceComp) {
+          // Should never happen since we're iterating over source component IDs only
+          console.warn(`  ⚠️ Component ${componentId} not found in source map`)
+          continue
+        }
+
+        // Get name and type from component metadata
+        const metadata = componentMetadataMap.get(componentId)
+        const getName = () => metadata?.name || componentId || 'Unknown'
+        const getType = () => metadata?.type || 'Unknown'
+
+        if (!targetComp) {
+          // Component in source but not in target (new/added)
+          console.log(`  ➕ Status: ADDED (not in target manifest)`)
           componentsToCompare.push({
             componentId,
-            sourceVersion: packageComp.version,
+            sourceVersion: sourceComp.version,
             status: 'added',
             name: getName(),
             type: getType(),
           })
-        } else if (!packageComp && deployedComp) {
-          // Component only in environment (removed/not in package)
-          componentsToCompare.push({
-            componentId,
-            targetVersion: deployedComp.componentVersion,
-            status: 'removed',
-            name: getName(),
-            type: getType(),
-          })
-        } else if (packageComp && deployedComp) {
+        } else {
           // Component in both - check if versions differ
-          const sourceVersion = packageComp.version
-          const targetVersion = deployedComp.componentVersion || 0
+          const sourceVersion = sourceComp.version
+          const targetVersion = targetComp.version
+
+          console.log(`  Comparing versions: source=${sourceVersion} vs target=${targetVersion}`)
 
           if (sourceVersion !== targetVersion) {
+            console.log(`  ✏️  Status: MODIFIED (versions differ)`)
             componentsToCompare.push({
               componentId,
               sourceVersion,
@@ -164,6 +187,7 @@ export const useDiffStore = create<DiffState>((set) => ({
               type: getType(),
             })
           } else {
+            console.log(`  ✓ Status: UNCHANGED (versions match)`)
             componentsToCompare.push({
               componentId,
               sourceVersion,
@@ -179,7 +203,6 @@ export const useDiffStore = create<DiffState>((set) => ({
       console.log('Step 3: Complete - Component comparison breakdown:', {
         total: componentsToCompare.length,
         added: componentsToCompare.filter(c => c.status === 'added').length,
-        removed: componentsToCompare.filter(c => c.status === 'removed').length,
         modified: componentsToCompare.filter(c => c.status === 'modified').length,
         unchanged: componentsToCompare.filter(c => c.status === 'unchanged').length
       })
@@ -190,7 +213,7 @@ export const useDiffStore = create<DiffState>((set) => ({
 
       for (const comp of componentsToCompare) {
         if (comp.status === 'added') {
-          console.log(`Processing ADDED component: ${comp.name} (${comp.componentId})`)
+          console.log(`Processing ADDED component (not in target): ${comp.name} (${comp.componentId})`)
           componentDiffs.push({
             id: comp.componentId,
             name: comp.name,
@@ -199,8 +222,8 @@ export const useDiffStore = create<DiffState>((set) => ({
             changes: [
               {
                 property: 'Component',
-                oldValue: null,
-                newValue: `Added in package version ${comp.sourceVersion}`,
+                oldValue: 'Not in target package',
+                newValue: `Source version ${comp.sourceVersion}`,
                 changeType: 'added',
               },
             ],
@@ -208,35 +231,17 @@ export const useDiffStore = create<DiffState>((set) => ({
               sourceVersion: comp.sourceVersion,
             },
           })
-        } else if (comp.status === 'removed') {
-          console.log(`Processing REMOVED component: ${comp.name} (${comp.componentId})`)
-          componentDiffs.push({
-            id: comp.componentId,
-            name: comp.name,
-            type: comp.type,
-            status: 'removed',
-            changes: [
-              {
-                property: 'Component',
-                oldValue: `Deployed in environment as version ${comp.targetVersion}`,
-                newValue: null,
-                changeType: 'removed',
-              },
-            ],
-            metadata: {
-              targetVersion: comp.targetVersion,
-            },
-          })
         } else if (comp.status === 'modified' && comp.sourceVersion && comp.targetVersion) {
           // Fetch detailed diff for modified components
           try {
             console.log(
-              `Processing MODIFIED component: ${comp.name} (${comp.componentId}): v${comp.targetVersion} (env) -> v${comp.sourceVersion} (pkg)`
+              `Processing MODIFIED component: ${comp.name} (${comp.componentId}): v${comp.targetVersion} (target) -> v${comp.sourceVersion} (source)`
             )
+            // Note: sourceVersion should be the old/baseline (target), targetVersion should be the new (source)
             const diffResponse = await ComponentDiffService.request({
               componentId: comp.componentId,
-              sourceVersion: comp.sourceVersion,
-              targetVersion: comp.targetVersion,
+              sourceVersion: comp.targetVersion, // target version (old/deployed)
+              targetVersion: comp.sourceVersion, // source version (new/package)
             })
             console.log(`  - Diff response received for ${comp.name}:`, {
               hasGenericDiff: !!diffResponse.GenericDiff,
@@ -312,28 +317,26 @@ export const useDiffStore = create<DiffState>((set) => ({
         total: componentDiffs.length,
         added: componentDiffs.filter((c) => c.status === 'added').length,
         modified: componentDiffs.filter((c) => c.status === 'modified').length,
-        removed: componentDiffs.filter((c) => c.status === 'removed').length,
+        removed: 0, // No removed components when comparing source to target
         unchanged: componentDiffs.filter((c) => c.status === 'unchanged').length,
       }
       console.log('Summary:', summary)
 
       // Step 6: Create diff result
       console.log('Step 6: Creating diff result')
-      const packageName = `Package ${packageId.substring(0, 8)}...`
-
-      // Try to get environment name from the selection store or use ID
-      const environmentName = `Environment ${environmentId.substring(0, 8)}...`
+      const sourcePackageName = `Source Package ${sourcePackageId.substring(0, 8)}...`
+      const targetPackageName = `Target Package ${targetPackageId.substring(0, 8)}...`
 
       console.log('Labels:', {
-        package: packageName,
-        environment: environmentName
+        source: sourcePackageName,
+        target: targetPackageName
       })
 
       const diffResult: DiffResult = {
-        packageId: packageId,
-        environmentId: environmentId,
-        packageName,
-        environmentName,
+        packageId: sourcePackageId,
+        environmentId: targetPackageId, // Using this field for target packageId
+        packageName: sourcePackageName,
+        environmentName: targetPackageName,
         components: componentDiffs,
         summary,
         timestamp: new Date().toISOString(),
@@ -350,7 +353,7 @@ export const useDiffStore = create<DiffState>((set) => ({
         isLoadingDiff: false,
         error: null,
       })
-      console.log('=== Environment Comparison Complete ===')
+      console.log('=== Manifest Comparison Complete ===')
     } catch (error) {
       console.error('!!! ERROR in fetchManifestAndDiff !!!')
       console.error('Error type:', typeof error)
@@ -427,16 +430,22 @@ export const useDiffStore = create<DiffState>((set) => ({
         throw new Error(`targetComponents is not an array: ${typeof targetComponents}`)
       }
 
-      sourceComponents.forEach((comp) => {
+      sourceComponents.forEach((comp, index) => {
         if (comp.componentId) {
           sourceMap.set(comp.componentId, comp)
+          console.log(`  [SourceMap] Added: ${comp.componentId} -> version ${comp.componentVersion}`)
+        } else {
+          console.log(`  [SourceMap ${index}] Skipped: No componentId`)
         }
       })
       console.log('Source map created with', sourceMap.size, 'components')
 
-      targetComponents.forEach((comp) => {
+      targetComponents.forEach((comp, index) => {
         if (comp.componentId) {
           targetMap.set(comp.componentId, comp)
+          console.log(`  [TargetMap] Added: ${comp.componentId} -> version ${comp.componentVersion}`)
+        } else {
+          console.log(`  [TargetMap ${index}] Skipped: No componentId`)
         }
       })
       console.log('Target map created with', targetMap.size, 'components')
@@ -459,6 +468,12 @@ export const useDiffStore = create<DiffState>((set) => ({
         const sourceComp = sourceMap.get(componentId)
         const targetComp = targetMap.get(componentId)
 
+        console.log(`\n[Comparing P2P] ComponentId: ${componentId}`)
+        console.log(`  Source version: ${sourceComp?.componentVersion}`)
+        console.log(`  Target version: ${targetComp?.componentVersion}`)
+        console.log(`  Found in source: ${!!sourceComp}`)
+        console.log(`  Found in target: ${!!targetComp}`)
+
         // Try to get name and type from metadata store first, then fall back to component data
         const metadata = componentsMap[componentId]
         const getName = (comp: PackagedComponent | undefined) =>
@@ -468,6 +483,7 @@ export const useDiffStore = create<DiffState>((set) => ({
 
         if (sourceComp && !targetComp) {
           // Component only in source (added)
+          console.log(`  ➕ Status: ADDED (only in source)`)
           componentsToCompare.push({
             componentId,
             sourceVersion: sourceComp.componentVersion,
@@ -477,6 +493,7 @@ export const useDiffStore = create<DiffState>((set) => ({
           })
         } else if (!sourceComp && targetComp) {
           // Component only in target (removed)
+          console.log(`  ➖ Status: REMOVED (only in target)`)
           componentsToCompare.push({
             componentId,
             targetVersion: targetComp.componentVersion,
@@ -489,7 +506,10 @@ export const useDiffStore = create<DiffState>((set) => ({
           const sourceVersion = sourceComp.componentVersion || 0
           const targetVersion = targetComp.componentVersion || 0
 
+          console.log(`  Comparing versions: source=${sourceVersion} vs target=${targetVersion}`)
+
           if (sourceVersion !== targetVersion) {
+            console.log(`  ✏️  Status: MODIFIED (versions differ)`)
             componentsToCompare.push({
               componentId,
               sourceVersion,
@@ -499,6 +519,7 @@ export const useDiffStore = create<DiffState>((set) => ({
               type: getType(sourceComp),
             })
           } else {
+            console.log(`  ✓ Status: UNCHANGED (versions match)`)
             componentsToCompare.push({
               componentId,
               sourceVersion,
@@ -568,10 +589,11 @@ export const useDiffStore = create<DiffState>((set) => ({
             console.log(
               `Processing MODIFIED component: ${comp.name} (${comp.componentId}): v${comp.targetVersion} -> v${comp.sourceVersion}`
             )
+            // Note: sourceVersion should be the old/baseline (target package), targetVersion should be the new (source package)
             const diffResponse = await ComponentDiffService.request({
               componentId: comp.componentId,
-              sourceVersion: comp.sourceVersion,
-              targetVersion: comp.targetVersion,
+              sourceVersion: comp.targetVersion, // target package version (old)
+              targetVersion: comp.sourceVersion, // source package version (new)
             })
             console.log(`  - Diff response received for ${comp.name}:`, {
               hasGenericDiff: !!diffResponse.GenericDiff,

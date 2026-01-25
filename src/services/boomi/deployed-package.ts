@@ -69,6 +69,82 @@ export const DeployedPackageService = {
   },
 
   /**
+   * Query deployed packages for a specific component in a specific environment
+   * This returns the deployment information for a single component in an environment
+   *
+   * @param componentId - The component ID
+   * @param environmentId - The environment ID
+   * @returns Array of DeployedPackage objects (usually 0 or 1 result)
+   * @throws Error if API call fails
+   */
+  queryByComponentAndEnvironment: async (
+    componentId: string,
+    environmentId: string
+  ): Promise<DeployedPackage[]> => {
+    try {
+      console.log('[DeployedPackageService] Querying by component and environment')
+      console.log('  componentId:', componentId)
+      console.log('  environmentId:', environmentId)
+
+      const requestBody = {
+        QueryFilter: {
+          expression: {
+            operator: 'and',
+            nestedExpression: [
+              {
+                operator: 'EQUALS',
+                property: 'environmentId',
+                argument: [environmentId],
+              },
+              {
+                operator: 'EQUALS',
+                property: 'componentId',
+                argument: [componentId],
+              },
+            ],
+          },
+        },
+      }
+
+      console.log('[DeployedPackageService] Request body:', JSON.stringify(requestBody, null, 2))
+
+      const response = await boomiClient.post<ApiResponse<DeployedPackage>>(
+        '/DeployedPackage/query',
+        requestBody
+      )
+
+      const results = response.data.result || []
+
+      console.log(`[DeployedPackageService] Query returned ${results.length} result(s)`)
+      if (results.length > 0) {
+        console.log('  Result:', {
+          componentId: results[0].componentId,
+          componentVersion: results[0].componentVersion,
+          packageId: results[0].packageId,
+          environmentId: results[0].environmentId,
+        })
+      }
+
+      return results
+    } catch (error) {
+      console.error('[DeployedPackageService] !!! ERROR !!!')
+      console.error(
+        `[DeployedPackageService] Failed to query deployed package for component ${componentId} in environment ${environmentId}:`,
+        error
+      )
+      if (error instanceof Error) {
+        console.error('[DeployedPackageService] Error message:', error.message)
+        console.error('[DeployedPackageService] Error stack:', error.stack)
+      }
+      if ((error as any).response) {
+        console.error('[DeployedPackageService] Response status:', (error as any).response.status)
+        console.error('[DeployedPackageService] Response data:', (error as any).response.data)
+      }
+      throw error
+    }
+  },
+
+  /**
    * Query all deployed packages for a specific environment
    * This returns all components that are currently deployed to an environment
    *
@@ -78,6 +154,9 @@ export const DeployedPackageService = {
    */
   queryByEnvironmentId: async (environmentId: string): Promise<DeployedPackage[]> => {
     try {
+      console.log('[DeployedPackageService] Starting query for environmentId:', environmentId)
+      console.log('[DeployedPackageService] Environment ID type:', typeof environmentId)
+
       const allDeployedPackages: DeployedPackage[] = []
       let queryToken: string | undefined = undefined
       let pageCount = 0
@@ -88,7 +167,7 @@ export const DeployedPackageService = {
 
         if (pageCount > MAX_PAGES) {
           console.warn(
-            'Reached maximum page limit for deployed packages query'
+            '[DeployedPackageService] Reached maximum page limit for deployed packages query'
           )
           break
         }
@@ -97,7 +176,10 @@ export const DeployedPackageService = {
 
         if (queryToken) {
           // For pagination: use queryMore endpoint with plain text body
-          console.log('Fetching next page with queryMore...')
+          console.log('[DeployedPackageService] Fetching next page with queryMore...')
+          console.log('[DeployedPackageService] Request URL:', '/DeployedPackage/queryMore')
+          console.log('[DeployedPackageService] Request method:', 'POST')
+          console.log('[DeployedPackageService] Request body (queryToken):', queryToken)
           response = await boomiClient.post<ApiResponse<DeployedPackage>>(
             '/DeployedPackage/queryMore',
             queryToken,
@@ -118,10 +200,10 @@ export const DeployedPackageService = {
               },
             },
           }
-          console.log(
-            'DeployedPackage query by environmentId:',
-            JSON.stringify(requestBody, null, 2)
-          )
+          console.log('[DeployedPackageService] Making initial query request')
+          console.log('[DeployedPackageService] Request URL:', '/DeployedPackage/query')
+          console.log('[DeployedPackageService] Request method:', 'POST')
+          console.log('[DeployedPackageService] Request body:', JSON.stringify(requestBody, null, 2))
           response = await boomiClient.post<ApiResponse<DeployedPackage>>(
             '/DeployedPackage/query',
             requestBody
@@ -131,23 +213,50 @@ export const DeployedPackageService = {
         const result = response.data.result || []
         allDeployedPackages.push(...result)
 
+        // Log each deployed package in this page
+        console.log(`[DeployedPackageService] Page ${pageCount} contains ${result.length} deployed components:`)
+        result.forEach((deployed, index) => {
+          console.log(`  [${index}] componentId: ${deployed.componentId}, componentVersion: ${deployed.componentVersion}, packageId: ${deployed.packageId}`)
+        })
+
         // Check if there are more pages
         queryToken = response.data.queryToken
 
         console.log(
-          `Fetched page ${pageCount}: ${result.length} deployed components (total: ${allDeployedPackages.length})`
+          `[DeployedPackageService] Fetched page ${pageCount}: ${result.length} deployed components (total: ${allDeployedPackages.length})`
         )
+        if (queryToken) {
+          console.log('[DeployedPackageService] More pages available, continuing...')
+        }
       } while (queryToken) // Continue if queryToken exists
 
       console.log(
-        `Query complete: ${allDeployedPackages.length} total components deployed in environment ${environmentId}`
+        `[DeployedPackageService] Query complete: ${allDeployedPackages.length} total components deployed in environment ${environmentId}`
       )
+
+      // Log summary of all deployed packages
+      console.log('[DeployedPackageService] Summary of all deployed components:')
+      allDeployedPackages.forEach((deployed, index) => {
+        console.log(`  [${index}] componentId: ${deployed.componentId}, version: ${deployed.componentVersion}`)
+      })
+
       return allDeployedPackages
     } catch (error) {
+      console.error('[DeployedPackageService] !!! ERROR !!!')
       console.error(
-        `Failed to query deployed packages for environment ${environmentId}:`,
+        `[DeployedPackageService] Failed to query deployed packages for environment ${environmentId}:`,
         error
       )
+      if (error instanceof Error) {
+        console.error('[DeployedPackageService] Error message:', error.message)
+        console.error('[DeployedPackageService] Error stack:', error.stack)
+      }
+      // Log axios error details if available
+      if ((error as any).response) {
+        console.error('[DeployedPackageService] Response status:', (error as any).response.status)
+        console.error('[DeployedPackageService] Response data:', (error as any).response.data)
+        console.error('[DeployedPackageService] Response headers:', (error as any).response.headers)
+      }
       throw error
     }
   },

@@ -45,32 +45,50 @@ export const SelectionSummary = () => {
       selectedEnvironmentId,
       selectedCompareToPackageId,
       selectedCompareToVersionId,
+      compareToPackageIdError,
+      isLoadingCompareToPackageId,
     })
 
     if (!canCompare || isLoading || !selectedVersionId) {
-      console.log('Early return - conditions not met:', {
+      console.log('❌ Early return - conditions not met:', {
         canCompare,
         isLoading,
-        selectedVersionId
+        selectedVersionId,
+        reason: !canCompare ? 'canCompare is false' : isLoading ? 'isLoading is true' : 'no selectedVersionId'
       })
       return
     }
 
+    console.log('✓ Passed initial checks, determining comparison type...')
+    console.log('Condition checks:', {
+      'selectedEnvironmentId exists': !!selectedEnvironmentId,
+      'selectedCompareToPackageId exists': !!selectedCompareToPackageId,
+      'selectedCompareToVersionId exists': !!selectedCompareToVersionId,
+      'Will do environment comparison': !!(selectedEnvironmentId && selectedCompareToPackageId),
+      'Will do version comparison': !!selectedCompareToVersionId,
+    })
+
     if (selectedEnvironmentId && selectedCompareToPackageId) {
-      // Environment comparison: use fetched packageId
-      console.log('>>> Calling fetchManifestAndDiff (Environment comparison)')
-      fetchManifestAndDiff(selectedVersionId, selectedEnvironmentId)
+      // Environment comparison: use fetched packageId from deployed environment
+      console.log('>>> ✓ Calling fetchManifestAndDiff (Environment comparison)')
+      console.log('    Source Package (version dropdown):', selectedVersionId)
+      console.log('    Target Package (deployed in environment):', selectedCompareToPackageId)
+      console.log('    Environment ID:', selectedEnvironmentId)
+      fetchManifestAndDiff(selectedVersionId, selectedCompareToPackageId)
     } else if (selectedCompareToVersionId) {
       // Package-to-package version comparison
-      console.log('>>> Calling fetchPackageToPackageDiff (Version-to-version comparison)')
+      console.log('>>> ✓ Calling fetchPackageToPackageDiff (Version-to-version comparison)')
       console.log('    Source:', selectedVersionId)
       console.log('    Target:', selectedCompareToVersionId)
       fetchPackageToPackageDiff(selectedVersionId, selectedCompareToVersionId)
     } else {
-      console.warn('No comparison type matched!', {
+      console.warn('>>> ❌ No comparison type matched!', {
         hasEnvironment: !!selectedEnvironmentId,
         hasCompareToPackageId: !!selectedCompareToPackageId,
-        hasCompareToVersionId: !!selectedCompareToVersionId
+        hasCompareToVersionId: !!selectedCompareToVersionId,
+        reason: selectedEnvironmentId && !selectedCompareToPackageId
+          ? 'Environment selected but no compareToPackageId (component may not be deployed)'
+          : 'No valid comparison configuration'
       })
     }
   }
