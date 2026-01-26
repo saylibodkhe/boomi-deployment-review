@@ -5,6 +5,7 @@ import { ManifestService } from '@/services/boomi/manifest'
 import { PackagedComponentService } from '@/services/boomi/packaged-component'
 import { ComponentDiffService } from '@/services/boomi/component-diff'
 import { ComponentMetadataService } from '@/services/boomi/component-metadata'
+import { ComponentService } from '@/services/boomi/component'
 import { ComponentDiffResponse } from '@/types/boomi'
 import { useComponentMetadataStore } from './componentMetadataStore'
 
@@ -251,7 +252,12 @@ export const useDiffStore = create<DiffState>((set) => ({
               message: diffResponse.message
             })
 
-            const changes = transformComponentDiffResponse(diffResponse)
+            const changes = await transformComponentDiffResponse(
+              diffResponse,
+              comp.componentId,
+              comp.targetVersion,
+              comp.sourceVersion
+            )
             console.log(`  - Transformed to ${changes.length} property changes`)
 
             componentDiffs.push({
@@ -603,7 +609,12 @@ export const useDiffStore = create<DiffState>((set) => ({
               message: diffResponse.message
             })
 
-            const changes = transformComponentDiffResponse(diffResponse)
+            const changes = await transformComponentDiffResponse(
+              diffResponse,
+              comp.componentId,
+              comp.targetVersion,
+              comp.sourceVersion
+            )
             console.log(`  - Transformed to ${changes.length} property changes`)
 
             componentDiffs.push({
@@ -753,10 +764,14 @@ export const useDiffStore = create<DiffState>((set) => ({
 
 /**
  * Transform ComponentDiffResponse from Boomi API into PropertyChange array
+ * Enhanced to fetch shape names for better readability
  */
-function transformComponentDiffResponse(
-  diffResponse: ComponentDiffResponse
-): PropertyChange[] {
+async function transformComponentDiffResponse(
+  diffResponse: ComponentDiffResponse,
+  componentId: string,
+  oldVersion: number,
+  newVersion: number
+): Promise<PropertyChange[]> {
   console.log('  [transformComponentDiffResponse] Starting transformation')
   const changes: PropertyChange[] = []
 
@@ -770,6 +785,14 @@ function transformComponentDiffResponse(
     return changes
   }
 
+  // Fetch shape names for both versions
+  console.log(`  [transformComponentDiffResponse] Fetching shape names for component ${componentId}`)
+  const [oldShapeMap, newShapeMap] = await Promise.all([
+    ComponentService.getShapeNames(componentId, oldVersion),
+    ComponentService.getShapeNames(componentId, newVersion),
+  ])
+  console.log(`  [transformComponentDiffResponse] Shape maps loaded: old=${oldShapeMap.size}, new=${newShapeMap.size}`)
+
   const genericDiff = diffResponse.GenericDiff
   console.log('  [transformComponentDiffResponse] Processing GenericDiff:', {
     hasAdditions: !!genericDiff.addition,
@@ -780,40 +803,73 @@ function transformComponentDiffResponse(
   // Process additions
   if (genericDiff.addition?.change) {
     console.log(`  [transformComponentDiffResponse] Processing ${genericDiff.addition.change.length} additions`)
-    for (const change of genericDiff.addition.change) {
-      changes.push({
+    genericDiff.addition.change.forEach((change, index) => {
+      console.log(`  [transformComponentDiffResponse] Addition ${index + 1}:`, {
         property: formatPropertyName(change),
+        newValue_raw: change.newValue,
+        newValue_value: change.newValue?.value,
+        newValue_xpath: change.newValue?.xpath
+      })
+
+      // Extract shape context from xpath if available
+      const shapeContext = extractShapeContext(change, undefined, newShapeMap)
+
+      changes.push({
+        property: formatPropertyName(change, shapeContext),
         oldValue: null,
-        newValue: formatChangeValue(change.newValue),
+        newValue: formatChangeValue(change.newValue, newShapeMap),
         changeType: 'added',
       })
-    }
+    })
   }
 
   // Process modifications
   if (genericDiff.modification?.change) {
     console.log(`  [transformComponentDiffResponse] Processing ${genericDiff.modification.change.length} modifications`)
-    for (const change of genericDiff.modification.change) {
-      changes.push({
+    genericDiff.modification.change.forEach((change, index) => {
+      console.log(`  [transformComponentDiffResponse] Modification ${index + 1}:`, {
         property: formatPropertyName(change),
-        oldValue: formatChangeValue(change.oldValue),
-        newValue: formatChangeValue(change.newValue),
+        oldValue_raw: change.oldValue,
+        oldValue_value: change.oldValue?.value,
+        oldValue_xpath: change.oldValue?.xpath,
+        newValue_raw: change.newValue,
+        newValue_value: change.newValue?.value,
+        newValue_xpath: change.newValue?.xpath
+      })
+
+      // Extract shape context from xpath if available
+      const shapeContext = extractShapeContext(change, oldShapeMap, newShapeMap)
+
+      changes.push({
+        property: formatPropertyName(change, shapeContext),
+        oldValue: formatChangeValue(change.oldValue, oldShapeMap),
+        newValue: formatChangeValue(change.newValue, newShapeMap),
         changeType: 'modified',
       })
-    }
+    })
   }
 
   // Process deletions
   if (genericDiff.deletion?.change) {
     console.log(`  [transformComponentDiffResponse] Processing ${genericDiff.deletion.change.length} deletions`)
-    for (const change of genericDiff.deletion.change) {
-      changes.push({
+    genericDiff.deletion.change.forEach((change, index) => {
+      console.log(`  [transformComponentDiffResponse] Deletion ${index + 1}:`, {
         property: formatPropertyName(change),
-        oldValue: formatChangeValue(change.oldValue),
+        oldValue_raw: change.oldValue,
+        oldValue_value: change.oldValue?.value,
+        oldValue_xpath: change.oldValue?.xpath
+      })
+
+      // Extract shape context from xpath if available
+      const shapeContext = extractShapeContext(change, oldShapeMap, undefined)
+
+      changes.push({
+        property: formatPropertyName(change, shapeContext),
+        oldValue: formatChangeValue(change.oldValue, oldShapeMap),
         newValue: null,
         changeType: 'removed',
       })
-    }
+    })
   }
 
   console.log(`  [transformComponentDiffResponse] Transformation complete: ${changes.length} total changes`)
@@ -821,10 +877,86 @@ function transformComponentDiffResponse(
 }
 
 /**
+ * Extract shape context from a change object using xpath
+ */
+function extractShapeContext(
+  change: any,
+  oldShapeMap?: Map<string, string>,
+  newShapeMap?: Map<string, string>
+): { shapeId: string; shapeName: string } | null {
+  const xpath = change.newValue?.xpath || change.oldValue?.xpath
+  if (!xpath) return null
+
+  console.log(`  [extractShapeContext] Processing xpath: ${xpath}`)
+
+  // Strategy 1: Check if xpath ends with /@toShape or /@fromShape (dragpoint references)
+  if (xpath.match(/\/@(to|from)Shape$/i)) {
+    // The actual shape ID should be in the value
+    const value = change.newValue?.value || change.oldValue?.value
+    if (value && typeof value === 'string' && /^shape\d+$/i.test(value)) {
+      const shapeId = value
+      console.log(`  [extractShapeContext] Found shape reference in dragpoint value: ${shapeId}`)
+
+      const shapeName = newShapeMap?.get(shapeId) || oldShapeMap?.get(shapeId)
+      if (shapeName) {
+        console.log(`  [extractShapeContext] Resolved shape ${shapeId} -> ${shapeName}`)
+        return { shapeId, shapeName }
+      }
+    }
+  }
+
+  // Strategy 2: Look for shape context in the xpath itself (e.g., /shapes[1]/shape[1]/)
+  // Extract which shape element this is part of
+  const shapeIndexMatch = xpath.match(/\/shapes?\[1\]\/shape\[(\d+)\]/i)
+  if (shapeIndexMatch) {
+    // This tells us it's related to the Nth shape in the shapes array
+    const shapeIndex = shapeIndexMatch[1]
+    console.log(`  [extractShapeContext] Found shape index in xpath: shape[${shapeIndex}]`)
+    // Note: This doesn't directly give us the shape ID, but indicates context
+  }
+
+  // Strategy 3: Look for shape ID patterns in xpath (e.g., shape[@id='shape30'] or shape[@name='shape30'])
+  const shapeIdMatch = xpath.match(/shape\[@(?:id|name)='(shape\d+)'\]/i)
+  if (shapeIdMatch) {
+    const shapeId = shapeIdMatch[1]
+    console.log(`  [extractShapeContext] Found shape ID in xpath attribute: ${shapeId}`)
+
+    const shapeName = newShapeMap?.get(shapeId) || oldShapeMap?.get(shapeId)
+    if (shapeName) {
+      console.log(`  [extractShapeContext] Resolved shape ${shapeId} -> ${shapeName}`)
+      return { shapeId, shapeName }
+    }
+  }
+
+  console.log(`  [extractShapeContext] Could not extract shape context from xpath`)
+  return null
+}
+
+/**
  * Format the property name from a Change object
  */
-function formatPropertyName(change: any): string {
+function formatPropertyName(
+  change: any,
+  shapeContext?: { shapeId: string; shapeName: string } | null
+): string {
   const parts: string[] = []
+
+  console.log(`  [formatPropertyName] Processing change:`, {
+    hasElementKey: !!change.elementKey,
+    elementName: change.elementKey?.elementName,
+    changedParticleName: change.changedParticleName,
+    hasNewValue: !!change.newValue,
+    hasOldValue: !!change.oldValue,
+    newValueXpath: change.newValue?.xpath,
+    oldValueXpath: change.oldValue?.xpath,
+    hasShapeContext: !!shapeContext,
+    shapeContext: shapeContext
+  })
+
+  // Add shape context at the beginning if available
+  if (shapeContext) {
+    parts.push(`Shape: ${shapeContext.shapeName}`)
+  }
 
   // Add element name if available
   if (change.elementKey?.elementName) {
@@ -847,24 +979,100 @@ function formatPropertyName(change: any): string {
   // Add xpath for additional context (truncated)
   if (change.newValue?.xpath || change.oldValue?.xpath) {
     const xpath = change.newValue?.xpath || change.oldValue?.xpath
+    console.log(`  [formatPropertyName] Full xpath: ${xpath}`)
+
+    // Look for shape references in xpath
+    // Pattern 1: shape[@id='shape30'] or shape[@name='shape30']
+    const shapeIdMatch = xpath.match(/shape\[@(?:id|name)='(shape\d+)'\]/i)
+    if (shapeIdMatch) {
+      console.log(`  [formatPropertyName] Found shape reference in xpath attribute: shape ID ${shapeIdMatch[1]}`)
+    }
+
+    // Pattern 2: /shapes[1]/shape[1]/ - indicates we're inside a specific shape
+    const shapeIndexMatch = xpath.match(/\/shapes?\[1\]\/shape\[(\d+)\]/i)
+    if (shapeIndexMatch) {
+      console.log(`  [formatPropertyName] Found shape array index in xpath: shape[${shapeIndexMatch[1]}]`)
+    }
+
+    // Pattern 3: ends with /@toShape or /@fromShape - dragpoint connections
+    if (xpath.match(/\/@(to|from)Shape$/i)) {
+      console.log(`  [formatPropertyName] This is a dragpoint shape connection`)
+    }
+
     const truncatedXpath =
       xpath.length > 60 ? '...' + xpath.substring(xpath.length - 57) : xpath
     parts.push(`[${truncatedXpath}]`)
   }
 
-  return parts.length > 0 ? parts.join(' / ') : 'Unknown Property'
+  const result = parts.length > 0 ? parts.join(' / ') : 'Unknown Property'
+  console.log(`  [formatPropertyName] Result: "${result}"`)
+  return result
 }
 
 /**
  * Format the change value from a ChangeValue object
+ * Enhanced to resolve shape names from shape IDs
  */
-function formatChangeValue(changeValue: any): string | null {
+function formatChangeValue(
+  changeValue: any,
+  shapeMap?: Map<string, string>
+): string | null {
   if (!changeValue) return null
-  if (typeof changeValue === 'string') return changeValue
+  if (typeof changeValue === 'string') {
+    console.log(`  [formatChangeValue] String value (no resolution needed): "${changeValue}"`)
+    return changeValue
+  }
 
   // If it's a ChangeValue object, extract the value
   if (changeValue.value !== undefined) {
-    const value = changeValue.value
+    let value = changeValue.value
+
+    console.log(`  [formatChangeValue] Processing value:`, {
+      value: value,
+      type: typeof value,
+      hasShapeMap: !!shapeMap,
+      shapeMapSize: shapeMap?.size || 0,
+      xpath: changeValue.xpath
+    })
+
+    // Check if this is a shape ID and try to resolve it to a name
+    if (shapeMap && typeof value === 'string') {
+      const trimmedValue = value.trim()
+      // Check for shape ID patterns: "shape30", "shape1", etc.
+      const isShapeId = /^shape\d+$/i.test(trimmedValue)
+
+      console.log(`  [formatChangeValue] Checking if value is a shape ID:`, {
+        originalValue: value,
+        trimmedValue: trimmedValue,
+        matchesShapePattern: isShapeId,
+        availableShapeIds: Array.from(shapeMap.keys())
+      })
+
+      // Check if the value matches a shape ID pattern (e.g., "shape30")
+      if (isShapeId) {
+        const shapeName = shapeMap.get(trimmedValue)
+        console.log(`  [formatChangeValue] Shape lookup result for "${trimmedValue}":`, {
+          found: !!shapeName,
+          shapeName: shapeName
+        })
+
+        if (shapeName) {
+          console.log(`  [formatChangeValue] ✓ Resolved ${trimmedValue} -> ${shapeName}`)
+          return `${shapeName} (${trimmedValue})`
+        } else {
+          console.log(`  [formatChangeValue] ✗ Shape ID "${trimmedValue}" not found in shape map`)
+        }
+      } else {
+        console.log(`  [formatChangeValue] Value "${trimmedValue}" does not match shape pattern, skipping shape resolution`)
+      }
+    } else {
+      if (!shapeMap) {
+        console.log(`  [formatChangeValue] No shape map provided for resolution`)
+      }
+      if (typeof value !== 'string') {
+        console.log(`  [formatChangeValue] Value is not a string, type: ${typeof value}`)
+      }
+    }
 
     // Try to pretty-print XML
     if (typeof value === 'string' && value.trim().startsWith('<')) {

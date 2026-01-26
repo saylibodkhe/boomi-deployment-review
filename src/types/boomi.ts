@@ -123,3 +123,15 @@ export interface ComponentDiffResponse {
   GenericDiff?: GenericDiff
   message?: string
 }
+
+// Component API Response (XML-based)
+export interface ComponentXMLResponse {
+  component?: any // The XML structure varies by component type
+  [key: string]: any // Allow any XML structure
+}
+
+// Shape information from Component XML
+export interface ComponentShape {
+  shapeId: string
+  shapeName: string
+}
