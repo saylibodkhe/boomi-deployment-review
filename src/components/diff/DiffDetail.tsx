@@ -4,9 +4,69 @@ import { useState } from 'react'
 
 interface DiffDetailProps {
   changes: PropertyChange[]
+  componentType: string
 }
 
-export const DiffDetail = ({ changes }: DiffDetailProps) => {
+interface MappingData {
+  fromNamePath: string
+  toNamePath: string
+}
+
+// Parse XML-like Mapping elements to extract fromNamePath and toNamePath
+const parseMappingXML = (xmlString: string): MappingData[] => {
+  if (!xmlString || typeof xmlString !== 'string') {
+    return []
+  }
+
+  const mappings: MappingData[] = []
+  const mappingRegex = /<Mapping[^>]*fromNamePath="([^"]*)"[^>]*toNamePath="([^"]*)"/g
+
+  let match
+  while ((match = mappingRegex.exec(xmlString)) !== null) {
+    mappings.push({
+      fromNamePath: match[1],
+      toNamePath: match[2]
+    })
+  }
+
+  return mappings
+}
+
+// Format mapping data for display
+const formatMappings = (mappings: MappingData[]): string => {
+  if (mappings.length === 0) {
+    return ''
+  }
+
+  return mappings.map(m => `${m.fromNamePath} -> ${m.toNamePath}`).join('\n')
+}
+
+// Format values based on component type
+const formatValueByType = (value: any, componentType: string, property: string): string => {
+  // For transform.map components, parse ComponentXML specially
+  if (componentType === 'transform.map') {
+    const mappings = parseMappingXML(value)
+    if (mappings.length > 0) {
+      return formatMappings(mappings)
+    }
+  }
+
+  // Add more type-specific parsing rules here as needed
+  // if (componentType === 'other.type' && property === 'SomeProperty') {
+  //   return customParsingLogic(value)
+  // }
+
+  // Default formatting
+  if (value === null || value === undefined) {
+    return 'null'
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value, null, 2)
+  }
+  return String(value)
+}
+
+export const DiffDetail = ({ changes, componentType }: DiffDetailProps) => {
   const [copiedProperty, setCopiedProperty] = useState<string | null>(null)
 
   const copyToClipboard = (text: string, property: string) => {
@@ -16,14 +76,8 @@ export const DiffDetail = ({ changes }: DiffDetailProps) => {
     })
   }
 
-  const formatValue = (value: any): string => {
-    if (value === null || value === undefined) {
-      return 'null'
-    }
-    if (typeof value === 'object') {
-      return JSON.stringify(value, null, 2)
-    }
-    return String(value)
+  const formatValue = (value: any, property: string): string => {
+    return formatValueByType(value, componentType, property)
   }
 
   return (
@@ -64,7 +118,7 @@ export const DiffDetail = ({ changes }: DiffDetailProps) => {
                 <button
                   onClick={() =>
                     copyToClipboard(
-                      formatValue(change.oldValue),
+                      formatValue(change.oldValue, change.property),
                       `${change.property}-old`
                     )
                   }
@@ -78,8 +132,8 @@ export const DiffDetail = ({ changes }: DiffDetailProps) => {
                   )}
                 </button>
               </div>
-              <pre className="text-xs bg-red-50 border border-red-200 rounded p-2 overflow-x-auto">
-                {formatValue(change.oldValue)}
+              <pre className="text-xs bg-red-50 border border-red-200 rounded p-2 whitespace-pre-wrap break-words">
+                {formatValue(change.oldValue, change.property)}
               </pre>
             </div>
 
@@ -97,7 +151,7 @@ export const DiffDetail = ({ changes }: DiffDetailProps) => {
                 <button
                   onClick={() =>
                     copyToClipboard(
-                      formatValue(change.newValue),
+                      formatValue(change.newValue, change.property),
                       `${change.property}-new`
                     )
                   }
@@ -111,8 +165,8 @@ export const DiffDetail = ({ changes }: DiffDetailProps) => {
                   )}
                 </button>
               </div>
-              <pre className="text-xs bg-green-50 border border-green-200 rounded p-2 overflow-x-auto">
-                {formatValue(change.newValue)}
+              <pre className="text-xs bg-green-50 border border-green-200 rounded p-2 whitespace-pre-wrap break-words">
+                {formatValue(change.newValue, change.property)}
               </pre>
             </div>
           </div>

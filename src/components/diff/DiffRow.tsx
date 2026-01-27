@@ -67,7 +67,7 @@ export const DiffRow = ({ component, isExpanded, onToggle }: DiffRowProps) => {
       {isExpanded && hasChanges && (
         <tr>
           <td colSpan={5} className="px-4 py-0 bg-gray-50">
-            <DiffDetail changes={component.changes} />
+            <DiffDetail changes={component.changes} componentType={component.type} />
           </td>
         </tr>
       )}
