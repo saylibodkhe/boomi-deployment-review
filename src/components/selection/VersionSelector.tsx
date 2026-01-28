@@ -55,7 +55,7 @@ export const VersionSelector = () => {
   return (
     <div className="space-y-2">
       <Select
-        label="Version"
+        label="Packaged Component Version to be Reviewed"
         options={versionOptions}
         value={selectedVersionId}
         onChange={setSelectedVersion}

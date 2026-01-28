@@ -117,12 +117,15 @@ export const DeployedPackageService = {
 
       console.log(`[DeployedPackageService] Query returned ${results.length} result(s)`)
       if (results.length > 0) {
-        console.log('  Result:', {
-          componentId: results[0].componentId,
-          componentVersion: results[0].componentVersion,
-          packageId: results[0].packageId,
-          environmentId: results[0].environmentId,
-        })
+        const firstResult = results[0]
+        if (firstResult) {
+          console.log('  Result:', {
+            componentId: firstResult.componentId,
+            componentVersion: firstResult.componentVersion,
+            packageId: firstResult.packageId,
+            environmentId: firstResult.environmentId,
+          })
+        }
       }
 
       return results
@@ -215,7 +218,7 @@ export const DeployedPackageService = {
 
         // Log each deployed package in this page
         console.log(`[DeployedPackageService] Page ${pageCount} contains ${result.length} deployed components:`)
-        result.forEach((deployed, index) => {
+        result.forEach((deployed: DeployedPackage, index: number) => {
           console.log(`  [${index}] componentId: ${deployed.componentId}, componentVersion: ${deployed.componentVersion}, packageId: ${deployed.packageId}`)
         })
 

@@ -24,8 +24,8 @@ const parseMappingXML = (xmlString: string): MappingData[] => {
   let match
   while ((match = mappingRegex.exec(xmlString)) !== null) {
     mappings.push({
-      fromNamePath: match[1],
-      toNamePath: match[2]
+      fromNamePath: match[1] || '',
+      toNamePath: match[2] || ''
     })
   }
 
@@ -42,7 +42,7 @@ const formatMappings = (mappings: MappingData[]): string => {
 }
 
 // Format values based on component type
-const formatValueByType = (value: any, componentType: string, property: string): string => {
+const formatValueByType = (value: any, componentType: string, _property: string): string => {
   // For transform.map components, parse ComponentXML specially
   if (componentType === 'transform.map') {
     const mappings = parseMappingXML(value)

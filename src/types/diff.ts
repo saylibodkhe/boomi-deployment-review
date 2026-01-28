@@ -31,6 +31,9 @@ export interface DiffResult {
   environmentId: string
   packageName?: string
   environmentName?: string
+  componentId?: string // The selected component ID from PackageSelector
+  sourceVersion?: number // Version of the selected component in source package
+  targetVersion?: number // Version of the selected component in target package
   components: ComponentDiff[]
   summary: DiffSummary
   timestamp: string

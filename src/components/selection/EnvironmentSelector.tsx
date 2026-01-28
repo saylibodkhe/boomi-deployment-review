@@ -133,7 +133,7 @@ export const EnvironmentSelector = () => {
   return (
     <div>
       <Select
-        label="Compare To"
+        label="Currently Deployed Packaged Component Version In"
         options={options}
         value={currentValue}
         onChange={handleChange}

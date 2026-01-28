@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { useDiffStore } from '@/store/diffStore'
 import { Button } from '@/components/ui/Button'
+import { Tabs } from '@/components/ui/Tabs'
 import { PackageSelector } from '@/components/selection/PackageSelector'
 import { VersionSelector } from '@/components/selection/VersionSelector'
 import { EnvironmentSelector } from '@/components/selection/EnvironmentSelector'
@@ -11,8 +12,10 @@ import { ComponentMetadataLoader } from '@/components/metadata/ComponentMetadata
 import { DiffSummary } from '@/components/diff/DiffSummary'
 import { DiffFilters } from '@/components/diff/DiffFilters'
 import { DiffTable } from '@/components/diff/DiffTable'
-import { LogOut, AlertCircle, RefreshCw, ArrowRight } from 'lucide-react'
+import { LogOut, AlertCircle, RefreshCw, ArrowRight, FileCode, AlertTriangle, GitCompare } from 'lucide-react'
 import { DiffStatus } from '@/types/diff'
+import { ExtensionComparison } from '@/components/extensions/ExtensionComparison'
+import { CodeSmellsComparison } from '@/components/code-smells/CodeSmellsComparison'
 
 export const ComparisonPage = () => {
   const navigate = useNavigate()
@@ -161,37 +164,101 @@ export const ComparisonPage = () => {
                 </Button>
               </div>
 
-              {/* Summary Cards */}
-              {diffResult.summary && (
-                <DiffSummary
-                  summary={diffResult.summary}
-                  activeFilter={activeFilter}
-                  onFilterChange={setActiveFilter}
-                />
-              )}
+              {/* Tabs Container */}
+              <Tabs
+                tabs={[
+                  {
+                    id: 'comparison',
+                    label: 'Comparison Results',
+                    icon: <GitCompare size={16} />,
+                    content: (
+                      <div className="space-y-6">
+                        {/* Summary Cards */}
+                        {diffResult.summary && (
+                          <DiffSummary
+                            summary={diffResult.summary}
+                            activeFilter={activeFilter}
+                            onFilterChange={setActiveFilter}
+                          />
+                        )}
 
-              {/* Filters */}
-              <DiffFilters
-                activeFilter={activeFilter}
-                onFilterChange={setActiveFilter}
+                        {/* Filters */}
+                        <DiffFilters
+                          activeFilter={activeFilter}
+                          onFilterChange={setActiveFilter}
+                        />
+
+                        {/* Diff Table */}
+                        {diffResult.components && Array.isArray(diffResult.components) ? (
+                          <DiffTable
+                            components={diffResult.components}
+                            activeFilter={activeFilter}
+                          />
+                        ) : (
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                            <p className="text-sm text-yellow-800">
+                              Invalid component data. Components is not an array.
+                            </p>
+                            <pre className="text-xs mt-2 text-yellow-700">
+                              {JSON.stringify(diffResult, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'extensions',
+                    label: 'Extensions',
+                    icon: <FileCode size={16} />,
+                    content: diffResult && diffResult.componentId && diffResult.sourceVersion && diffResult.targetVersion ? (
+                      <ExtensionComparison
+                        componentId={diffResult.componentId}
+                        componentName={diffResult.packageName || 'Component'}
+                        sourceVersion={diffResult.sourceVersion}
+                        targetVersion={diffResult.targetVersion}
+                      />
+                    ) : (
+                      <div className="flex items-center justify-center py-16">
+                        <div className="text-center max-w-md">
+                          <FileCode size={48} className="mx-auto text-gray-400 mb-4" />
+                          <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                            Extensions Comparison
+                          </h3>
+                          <p className="text-gray-600">
+                            Run a comparison to view extension differences.
+                          </p>
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'code-smells',
+                    label: 'Code Smells',
+                    icon: <AlertTriangle size={16} />,
+                    content: diffResult && diffResult.packageId && diffResult.sourceVersion ? (
+                      <CodeSmellsComparison
+                        packageId={diffResult.packageId}
+                        packageVersion={diffResult.sourceVersion}
+                      />
+                    ) : (
+                      <div className="flex items-center justify-center py-16">
+                        <div className="text-center max-w-md">
+                          <AlertTriangle size={48} className="mx-auto text-gray-400 mb-4" />
+                          <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                            Code Smells Analysis
+                          </h3>
+                          <p className="text-gray-600">
+                            Select a package version to analyze code smells.
+                          </p>
+                        </div>
+                      </div>
+                    ),
+                  },
+                ]}
+                defaultActiveTab="comparison"
+                variant="underline"
               />
-
-              {/* Diff Table */}
-              {diffResult.components && Array.isArray(diffResult.components) ? (
-                <DiffTable
-                  components={diffResult.components}
-                  activeFilter={activeFilter}
-                />
-              ) : (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <p className="text-sm text-yellow-800">
-                    Invalid component data. Components is not an array.
-                  </p>
-                  <pre className="text-xs mt-2 text-yellow-700">
-                    {JSON.stringify(diffResult, null, 2)}
-                  </pre>
-                </div>
-              )}
             </section>
           )}
 

@@ -74,13 +74,15 @@ export const SelectionSummary = () => {
       console.log('    Source Package (version dropdown):', selectedVersionId)
       console.log('    Target Package (deployed in environment):', selectedCompareToPackageId)
       console.log('    Environment ID:', selectedEnvironmentId)
-      fetchManifestAndDiff(selectedVersionId, selectedCompareToPackageId)
+      console.log('    Component ID:', selectedPackageId)
+      fetchManifestAndDiff(selectedVersionId, selectedCompareToPackageId, selectedPackageId || undefined)
     } else if (selectedCompareToVersionId) {
       // Package-to-package version comparison
       console.log('>>> ✓ Calling fetchPackageToPackageDiff (Version-to-version comparison)')
       console.log('    Source:', selectedVersionId)
       console.log('    Target:', selectedCompareToVersionId)
-      fetchPackageToPackageDiff(selectedVersionId, selectedCompareToVersionId)
+      console.log('    Component ID:', selectedPackageId)
+      fetchPackageToPackageDiff(selectedVersionId, selectedCompareToVersionId, selectedPackageId || undefined)
     } else {
       console.warn('>>> ❌ No comparison type matched!', {
         hasEnvironment: !!selectedEnvironmentId,

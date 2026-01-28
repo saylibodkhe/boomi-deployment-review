@@ -21,8 +21,8 @@ interface DiffState {
   error: string | null
 
   // Actions
-  fetchManifestAndDiff: (sourcePackageId: string, targetPackageId: string) => Promise<void>
-  fetchPackageToPackageDiff: (sourcePackageId: string, targetPackageId: string) => Promise<void>
+  fetchManifestAndDiff: (sourcePackageId: string, targetPackageId: string, componentId?: string) => Promise<void>
+  fetchPackageToPackageDiff: (sourcePackageId: string, targetPackageId: string, componentId?: string) => Promise<void>
   clearDiff: () => void
   reset: () => void
 }
@@ -35,10 +35,11 @@ export const useDiffStore = create<DiffState>((set) => ({
   error: null,
 
   // Fetch manifest and diff (used for environment comparison via packageId)
-  fetchManifestAndDiff: async (sourcePackageId: string, targetPackageId: string) => {
+  fetchManifestAndDiff: async (sourcePackageId: string, targetPackageId: string, componentId?: string) => {
     console.log('=== Starting Manifest Comparison (Environment/Package) ===')
     console.log('Source Package ID (version dropdown):', sourcePackageId, '(type:', typeof sourcePackageId, ')')
     console.log('Target Package ID (compareTo/deployed):', targetPackageId, '(type:', typeof targetPackageId, ')')
+    console.log('Component ID (for extensions):', componentId || 'not provided')
 
     set({
       isLoadingManifest: true,
@@ -338,11 +339,29 @@ export const useDiffStore = create<DiffState>((set) => ({
         target: targetPackageName
       })
 
+      // Extract version for the specific component if componentId is provided
+      let extractedSourceVersion: number | undefined
+      let extractedTargetVersion: number | undefined
+
+      if (componentId) {
+        const sourceComponent = sourceManifest.componentInfo.find(c => c.id === componentId)
+        const targetComponent = targetManifest.componentInfo.find(c => c.id === componentId)
+        extractedSourceVersion = sourceComponent?.version
+        extractedTargetVersion = targetComponent?.version
+        console.log('Extracted versions for component', componentId, ':', {
+          source: extractedSourceVersion,
+          target: extractedTargetVersion
+        })
+      }
+
       const diffResult: DiffResult = {
         packageId: sourcePackageId,
         environmentId: targetPackageId, // Using this field for target packageId
         packageName: sourcePackageName,
         environmentName: targetPackageName,
+        componentId: componentId,
+        sourceVersion: extractedSourceVersion || sourceManifest.componentInfo[0]?.version || 1,
+        targetVersion: extractedTargetVersion || targetManifest.componentInfo[0]?.version || 1,
         components: componentDiffs,
         summary,
         timestamp: new Date().toISOString(),
@@ -380,10 +399,11 @@ export const useDiffStore = create<DiffState>((set) => ({
   },
 
   // Fetch package-to-package diff
-  fetchPackageToPackageDiff: async (sourcePackageId: string, targetPackageId: string) => {
+  fetchPackageToPackageDiff: async (sourcePackageId: string, targetPackageId: string, componentId?: string) => {
     console.log('=== Starting Package-to-Package Diff ===')
     console.log('Source Package ID:', sourcePackageId)
     console.log('Target Package ID:', targetPackageId)
+    console.log('Component ID (for extensions):', componentId || 'not provided')
 
     set({
       isLoadingManifest: true,
@@ -702,11 +722,29 @@ export const useDiffStore = create<DiffState>((set) => ({
         target: targetPackageName
       })
 
+      // Extract version for the specific component if componentId is provided
+      let extractedSourceVersion: number | undefined
+      let extractedTargetVersion: number | undefined
+
+      if (componentId) {
+        const sourceComponent = sourceComponents.find(c => c.componentId === componentId)
+        const targetComponent = targetComponents.find(c => c.componentId === componentId)
+        extractedSourceVersion = sourceComponent?.componentVersion
+        extractedTargetVersion = targetComponent?.componentVersion
+        console.log('Extracted versions for component', componentId, ':', {
+          source: extractedSourceVersion,
+          target: extractedTargetVersion
+        })
+      }
+
       const diffResult: DiffResult = {
         packageId: sourcePackageId,
         environmentId: targetPackageId,
         packageName: sourcePackageName,
         environmentName: targetPackageName,
+        componentId: componentId,
+        sourceVersion: extractedSourceVersion || sourceComponents[0]?.componentVersion || 1,
+        targetVersion: extractedTargetVersion || targetComponents[0]?.componentVersion || 1,
         components: componentDiffs,
         summary,
         timestamp: new Date().toISOString(),
