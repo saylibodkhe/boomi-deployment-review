@@ -75,6 +75,43 @@ class CodeSmellAnalysisService {
   }
 
   /**
+   * Extract component type from Component XML (bns:Component @type attribute)
+   */
+  private extractComponentTypeFromXML(xmlText: string): string | null {
+    try {
+      const parser = new DOMParser()
+      const xmlDoc = parser.parseFromString(xmlText, 'text/xml')
+
+      // Check for parsing errors
+      const parseError = xmlDoc.querySelector('parsererror')
+      if (parseError) {
+        return null
+      }
+
+      // Look for Component element with type attribute
+      // Try both with and without namespace prefix
+      const component = xmlDoc.querySelector('Component') || xmlDoc.querySelector('[*|Component]')
+      if (component) {
+        const type = component.getAttribute('type')
+        if (type) {
+          return type
+        }
+      }
+
+      // Try querySelector for namespaced attribute
+      const componentWithNS = xmlDoc.documentElement
+      if (componentWithNS && componentWithNS.hasAttribute('type')) {
+        return componentWithNS.getAttribute('type')
+      }
+
+      return null
+    } catch (error) {
+      console.error('[CodeSmellAnalysis] Error extracting component type from XML:', error)
+      return null
+    }
+  }
+
+  /**
    * Analyze a single component
    */
   async analyzeComponent(
@@ -102,6 +139,14 @@ class CodeSmellAnalysisService {
         }
       }
 
+      // Extract component type from XML (bns:Component @type attribute)
+      let actualComponentType = componentType
+      const extractedType = this.extractComponentTypeFromXML(xmlText)
+      if (extractedType) {
+        actualComponentType = extractedType
+        console.log(`[CodeSmellAnalysis] Extracted component type from XML: ${extractedType}`)
+      }
+
       // Evaluate all rules against the XML
       const violations = XPathEvaluator.evaluateAllRules(xmlText, rules)
 
@@ -114,7 +159,7 @@ class CodeSmellAnalysisService {
       return {
         componentId,
         componentName: actualComponentName,
-        componentType,
+        componentType: actualComponentType,
         version,
         violations,
         severityScore,
