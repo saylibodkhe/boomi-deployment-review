@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useComponentMetadataStore } from '@/store/componentMetadataStore'
-import { AlertCircle, RefreshCw, CheckCircle } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 export const ComponentMetadataLoader = () => {
@@ -97,27 +97,9 @@ export const ComponentMetadataLoader = () => {
     )
   }
 
-  // Success state with cache
+  // Success state with cache - now handled in PackageSelector
   if (hasCache) {
-    return (
-      <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
-        <CheckCircle size={20} className="text-green-600 flex-shrink-0" />
-        <div className="flex-1">
-          <p className="text-sm text-green-800">
-            {packagedComponents.length} component
-            {packagedComponents.length !== 1 ? 's' : ''} loaded
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => fetchComponentsWithMetadata()}
-        >
-          <RefreshCw size={16} className="mr-2" />
-          Check for Updates
-        </Button>
-      </div>
-    )
+    return null
   }
 
   // Initial empty state (shouldn't normally be visible)

@@ -2,6 +2,7 @@ import { Select, SelectOption } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { useSelectionStore } from '@/store/selectionStore'
 import { useComponentMetadataStore } from '@/store/componentMetadataStore'
+import { CheckCircle } from 'lucide-react'
 
 export const PackageSelector = () => {
   const { selectedPackageId, setSelectedPackage } = useSelectionStore()
@@ -104,14 +105,33 @@ export const PackageSelector = () => {
         isLoading={isLoading}
         searchable
       />
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={handleClearCache}
-        disabled={isLoading}
-      >
-        Clear Cache & Refetch
-      </Button>
+      <div className="flex gap-2 items-center">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => fetchComponentsWithMetadata()}
+          disabled={isLoading}
+        >
+          Check for Updates
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleClearCache}
+          disabled={isLoading}
+        >
+          Clear Cache & Refetch
+        </Button>
+        {packagedComponents.length > 0 && (
+          <div className="flex items-center gap-2 text-sm text-green-800">
+            <CheckCircle size={20} className="text-green-600" />
+            <span>
+              {packagedComponents.length} component
+              {packagedComponents.length !== 1 ? 's' : ''} loaded
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
