@@ -826,8 +826,16 @@ function findChanges(
   }
 
   // Compare profiles
-  const sourceProfiles = source.profiles || []
-  const targetProfiles = target.profiles || []
+  const sourceProfiles = Array.isArray(source.profiles)
+    ? source.profiles
+    : source.profiles
+    ? [source.profiles]
+    : []
+  const targetProfiles = Array.isArray(target.profiles)
+    ? target.profiles
+    : target.profiles
+    ? [target.profiles]
+    : []
 
   // Create maps for profile comparison (keyed by @id)
   const sourceProfileMap = new Map()
